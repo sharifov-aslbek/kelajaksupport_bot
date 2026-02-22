@@ -23,7 +23,7 @@ from aiogram.types import (
 BOT_TOKEN = "8041523570:AAHyO_I8WJmntV7Ukmarn0e-2c74USYzV2U"
 
 # Replace with the chat ID of your admin group (usually starts with a minus sign, e.g., -100123456789)
-ADMIN_GROUP_ID = "-1003799360830"
+ADMIN_GROUP_ID = "-1003801745673"
 
 # Initialize Bot and Dispatcher
 # NEW CODE (Use this)
