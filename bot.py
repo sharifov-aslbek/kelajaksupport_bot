@@ -26,7 +26,6 @@ BOT_TOKEN = "8041523570:AAHyO_I8WJmntV7Ukmarn0e-2c74USYzV2U"
 ADMIN_GROUP_ID = "-1003801745673"
 
 # Initialize Bot and Dispatcher
-# NEW CODE (Use this)
 bot = Bot(
     token=BOT_TOKEN,
     default=DefaultBotProperties(parse_mode=ParseMode.HTML)
@@ -40,6 +39,7 @@ router = Router()
 class FeedbackFlow(StatesGroup):
     waiting_for_explanation = State()
     waiting_for_contact = State()
+    waiting_for_student_name = State() # NEW STATE ADDED HERE
 
 # ==========================================
 # CONSTANTS & KEYBOARDS
@@ -130,19 +130,47 @@ async def invalid_explanation(message: Message):
 
 @router.message(StateFilter(FeedbackFlow.waiting_for_contact), F.contact)
 async def process_contact(message: Message, state: FSMContext):
-    """Captures the contact, formats the report, sends it to admins, and finishes."""
-    user_data = await state.get_data()
-    reason = user_data.get("reason")
-    explanation = user_data.get("explanation")
+    """Captures the contact, saves it, and asks for the student's name."""
     phone_number = message.contact.phone_number
 
     # Add a plus sign if it doesn't have one
     if not phone_number.startswith("+"):
         phone_number = f"+{phone_number}"
 
+    # Save phone number to FSM memory
+    await state.update_data(phone_number=phone_number)
+
+    # Transition to the next state (waiting for student name)
+    await state.set_state(FeedbackFlow.waiting_for_student_name)
+
+    await message.answer(
+        "Qabul qilindi! Endi, iltimos, farzandingizning (o'quvchining) ism va familiyasini yozib yuboring:",
+        reply_markup=ReplyKeyboardRemove() # Remove the contact button
+    )
+
+@router.message(StateFilter(FeedbackFlow.waiting_for_contact))
+async def invalid_contact(message: Message):
+    """Fallback if the user types something instead of sharing contact."""
+    await message.answer(
+        "Iltimos, telefon raqamingizni yuborish uchun pastdagi "
+        "<b>«📱 Kontaktni yuborish»</b> tugmasidan foydalaning."
+    )
+
+@router.message(StateFilter(FeedbackFlow.waiting_for_student_name), F.text)
+async def process_student_name(message: Message, state: FSMContext):
+    """Captures the student name, formats the report, sends it to admins, and finishes."""
+    student_name = message.text.strip()
+
+    # Retrieve all saved data from the state
+    user_data = await state.get_data()
+    reason = user_data.get("reason")
+    explanation = user_data.get("explanation")
+    phone_number = user_data.get("phone_number")
+
     # Format the message for the admin group
     admin_report = (
         f"📌 <b>Yangi o'quvchi ketish hisoboti</b>\n\n"
+        f"🎓 <b>O'quvchi:</b> {student_name}\n"
         f"👤 <b>Ota-onaning raqami:</b> {phone_number}\n"
         f"📂 <b>Tanlangan sabab:</b> {reason}\n\n"
         f"📝 <b>Izoh:</b>\n{explanation}"
@@ -155,26 +183,21 @@ async def process_contact(message: Message, state: FSMContext):
         # Send confirmation to the parent
         await message.answer(
             "Fikringiz uchun rahmat! So'rovingiz qabul qilindi. "
-            "Kelajak School ma'muriyati tez orada siz bilan bog'lanishi mumkin.",
-            reply_markup=ReplyKeyboardRemove() # Remove the contact button
+            "Kelajak School ma'muriyati tez orada siz bilan bog'lanishi mumkin."
         )
     except Exception as e:
         logging.error(f"Failed to send message to admin group: {e}")
         await message.answer(
-            "Kechirasiz, tizimda xatolik yuz berdi. Iltimos, keyinroq qayta urinib ko'ring.",
-            reply_markup=ReplyKeyboardRemove()
+            "Kechirasiz, tizimda xatolik yuz berdi. Iltimos, keyinroq qayta urinib ko'ring."
         )
     finally:
         # Clear the FSM state
         await state.clear()
 
-@router.message(StateFilter(FeedbackFlow.waiting_for_contact))
-async def invalid_contact(message: Message):
-    """Fallback if the user types something instead of sharing contact."""
-    await message.answer(
-        "Iltimos, telefon raqamingizni yuborish uchun pastdagi "
-        "<b>«📱 Kontaktni yuborish»</b> tugmasidan foydalaning."
-    )
+@router.message(StateFilter(FeedbackFlow.waiting_for_student_name))
+async def invalid_student_name(message: Message):
+    """Fallback if the user sends a photo/sticker instead of text for the name."""
+    await message.answer("Iltimos, o'quvchining ismini matn ko'rinishida yozib yuboring.")
 
 # ==========================================
 # MAIN ENTRY POINT
