@@ -77,7 +77,7 @@ async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
 
     welcome_text = (
-        "<b>Kelajak School O'quv Markazi</b>ga xush kelibsiz.\n\n"
+        "<b>Kelajak School Xususiy maktabi</b>ga xush kelibsiz.\n\n"
         "Iltimos, farzandingizni maktabimizdan olayotganingiz sababini ko'rsating. "
         "Sizning fikringiz maktabimizni rivojlantirish va kamchiliklarni to'g'rilashda yordam beradi."
     )
